@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Great+Vibes&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chewy&family=Dancing+Script:wght@600&family=DotGothic16&family=Gaegu&family=Great+Vibes&family=Jua&family=Pacifico&family=Pinyon+Script&family=Press+Start+2P&family=Silkscreen&display=swap" rel="stylesheet">
 <title>촛불 – 초에 불 붙이기</title>
 <style>
   :root{
@@ -343,11 +343,24 @@
         <input id="msgText" type="text" value="Merry Christmas" maxlength="40" style="grid-column:2 / 4;width:100%;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit;font-size:.9rem">
       </div>
       <div class="row two">
-        <label for="msgFont">필기체</label>
+        <label for="msgFont">글꼴</label>
         <select id="msgFont">
-          <option value="Great Vibes">Great Vibes</option>
-          <option value="Dancing Script">Dancing Script</option>
-          <option value="Pinyon Script">Pinyon Script</option>
+          <optgroup label="필기체">
+            <option value="Great Vibes">Great Vibes</option>
+            <option value="Dancing Script">Dancing Script</option>
+            <option value="Pinyon Script">Pinyon Script</option>
+          </optgroup>
+          <optgroup label="귀여운 폰트">
+            <option value="Jua">Jua</option>
+            <option value="Gaegu">Gaegu</option>
+            <option value="Pacifico">Pacifico</option>
+            <option value="Chewy">Chewy</option>
+          </optgroup>
+          <optgroup label="도트 폰트">
+            <option value="Press Start 2P">Press Start 2P</option>
+            <option value="Silkscreen">Silkscreen</option>
+            <option value="DotGothic16">DotGothic16</option>
+          </optgroup>
         </select>
         <span></span>
       </div>
@@ -381,7 +394,7 @@
         <input id="tHold" type="range" min="5" max="50" value="20">
         <output for="tHold">2.0초</output>
       </div>
-      <p class="hint" style="text-align:left;margin-top:8px">촛불 끄는 연출과 함께 동작합니다. 영문 이름을 권장해요. 글씨 설정을 바꾸면 완성된 모습을 잠깐 보여줍니다.</p>
+      <p class="hint" style="text-align:left;margin-top:8px">촛불 끄는 연출과 함께 동작합니다. 귀여운 폰트 중 Jua·Gaegu는 한글도 지원하고, 나머지 폰트는 영문을 권장해요. 도트 폰트는 한 글자씩 찍히듯 써집니다. 글씨 설정을 바꾸면 완성된 모습을 잠깐 보여줍니다.</p>
     </fieldset>
 
     <div>
@@ -670,8 +683,20 @@
   /* ---------- 필기체 글씨 ---------- */
   const mcv = document.createElement('canvas');
   const mctx = mcv.getContext('2d');
+  const FONTS = {
+    'Great Vibes':{ kind:'script', fb:'"Snell Roundhand","Segoe Script","Brush Script MT",cursive' },
+    'Dancing Script':{ kind:'script', fb:'"Snell Roundhand","Segoe Script","Brush Script MT",cursive' },
+    'Pinyon Script':{ kind:'script', fb:'"Snell Roundhand","Segoe Script","Brush Script MT",cursive' },
+    'Jua':{ kind:'cute', fb:'"Apple SD Gothic Neo","Malgun Gothic","Comic Sans MS",sans-serif' },
+    'Gaegu':{ kind:'cute', fb:'"Comic Sans MS","Chalkboard SE","Malgun Gothic",cursive' },
+    'Pacifico':{ kind:'cute', fb:'"Brush Script MT","Segoe Script",cursive' },
+    'Chewy':{ kind:'cute', fb:'"Comic Sans MS","Chalkboard SE",sans-serif' },
+    'Press Start 2P':{ kind:'pixel', fb:'"Courier New",monospace' },
+    'Silkscreen':{ kind:'pixel', fb:'"Courier New",monospace' },
+    'DotGothic16':{ kind:'pixel', fb:'"Courier New",monospace' }
+  };
   function msgFamily(){
-    return '"' + state.msgFont + '","Snell Roundhand","Segoe Script","Brush Script MT",cursive';
+    return '"' + state.msgFont + '",' + (FONTS[state.msgFont] || FONTS['Great Vibes']).fb;
   }
   function msgLines(){
     const W = state.w, H = state.h, size = W * state.msgSize / 100;
@@ -679,6 +704,10 @@
     if (state.msgName.trim()) defs.push({ text:state.msgName.trim(), size:size * 0.72 });
     if (state.msgText.trim()) defs.push({ text:state.msgText.trim(), size });
     if (!defs.length) return [];
+    // 글자가 화면 폭을 넘으면 전체를 줄여서 맞춤 (도트 폰트는 폭이 넓음)
+    let maxW = 0;
+    for (const d of defs){ mctx.font = d.size + 'px ' + msgFamily(); maxW = Math.max(maxW, mctx.measureText(d.text).width); }
+    if (maxW > W * 0.9){ const k = W * 0.9 / maxW; for (const d of defs) d.size *= k; }
     const total = defs.reduce((a, d) => a + d.size * 1.15, 0);
     const cx = W * state.msgX / 100, cy = H * state.msgY / 100;
     let acc = cy - total / 2;
@@ -719,7 +748,9 @@
       acc += l.w;
       if (r <= 0) continue;
       const pad = l.size * 0.6, mw = Math.ceil(l.w + pad * 2), mh = Math.ceil(l.size * 1.9);
-      const by = mh * 0.68, soft = l.size * 0.35;
+      const by = mh * 0.68;
+      const hard = (FONTS[state.msgFont] || {}).kind === 'pixel';
+      const soft = hard ? 1 : l.size * 0.35;
       mcv.width = mw; mcv.height = mh;
       mctx.font = l.size + 'px ' + msgFamily();
       mctx.textBaseline = 'alphabetic';
@@ -730,7 +761,14 @@
       mctx.fillText(l.text, pad, by);
       mctx.fillText(l.text, pad, by);
       mctx.shadowBlur = 0;
-      const edge = pad + r * (l.w + soft);
+      let reach;
+      if (hard){
+        const k = Math.floor(r * l.text.length);
+        reach = k > 0 ? mctx.measureText(l.text.slice(0, k)).width : 0;
+      } else {
+        reach = r * (l.w + soft);
+      }
+      const edge = pad + reach;
       if (r < 1){
         mctx.globalCompositeOperation = 'destination-in';
         const g = mctx.createLinearGradient(edge - soft, 0, edge, 0);
@@ -741,7 +779,12 @@
         mctx.globalCompositeOperation = 'source-over';
       }
       c.drawImage(mcv, l.x - pad, l.y - by);
-      if (r > 0 && r < 1){
+      if (hard && r < 1){
+        // 도트 폰트: 깜빡이는 커서 블록
+        const cw = l.size * 0.5;
+        c.fillStyle = state.msgColor;
+        c.fillRect(l.x - pad + edge + 2, l.y - l.size * 0.85, cw, l.size * 0.9);
+      } else if (r > 0 && r < 1){
         // 글씨를 쓰는 빛 알갱이
         const tx = l.x - pad + edge - soft * 0.5, ty = l.y - l.size * 0.28;
         c.globalCompositeOperation = 'lighter';
@@ -759,7 +802,7 @@
   }
   function loadMsgFont(){
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
-    return document.fonts.load('64px "' + state.msgFont + '"', 'Merry Christmas').then(() => { render(); }).catch(() => {});
+    return document.fonts.load('64px "' + state.msgFont + '"', (state.msgName + state.msgText) || 'Merry Christmas').then(() => { render(); }).catch(() => {});
   }
 
   /* 촛불이 꺼진 뒤 심지에서 피어오르는 연기와 불씨 */
@@ -1213,8 +1256,8 @@
     loadMsgFont();
     if (state.xmas) showMessage(); else restartTimeline();
   });
-  $('msgName').addEventListener('input', e => { state.msgName = e.target.value; showMessage(); });
-  $('msgText').addEventListener('input', e => { state.msgText = e.target.value; showMessage(); });
+  $('msgName').addEventListener('input', e => { state.msgName = e.target.value; showMessage(); loadMsgFont().then(showMessage); });
+  $('msgText').addEventListener('input', e => { state.msgText = e.target.value; showMessage(); loadMsgFont().then(showMessage); });
   $('msgFont').addEventListener('change', e => { state.msgFont = e.target.value; loadMsgFont().then(showMessage); });
   $('msgColor').addEventListener('input', e => { state.msgColor = e.target.value; showMessage(); });
   $('blow').addEventListener('change', e => { state.blow = e.target.checked; restartTimeline(); });
@@ -1641,9 +1684,9 @@
     '켜진 시간':'Lit time', '꺼지는 시간':'Blow-out time', '연기 시간':'Smoke time', '반복 재생':'Loop playback',
     '조명 효과를 켜 두면 꺼질 때 주변도 함께 어두워집니다. 시간은 속도(fps)에 맞춰 프레임 수로 바뀌며, 파일 용량이 커집니다.':'With the lighting effect on, the surroundings also go dark when the candle goes out. Durations are converted to frame counts using the speed (fps), and the file gets larger.',
     '글씨 연출':'Handwriting', '꺼진 뒤 글씨가 써지는 연출':'Write a message after it goes out',
-    '이름':'Name', '문구':'Message', '필기체':'Script font', '글씨 색':'Text color', '글씨 크기':'Text size',
+    '이름':'Name', '문구':'Message', '글꼴':'Font', '필기체':'Script', '귀여운 폰트':'Cute', '도트 폰트':'Pixel', '글씨 색':'Text color', '글씨 크기':'Text size',
     '가로 위치':'Horizontal position', '세로 위치':'Vertical position', '쓰는 시간':'Writing time', '완성 후 유지':'Hold after writing',
-    '촛불 끄는 연출과 함께 동작합니다. 영문 이름을 권장해요. 글씨 설정을 바꾸면 완성된 모습을 잠깐 보여줍니다.':'Works together with the blow-out animation. English names are recommended. Changing the text settings briefly shows the finished message.',
+    '촛불 끄는 연출과 함께 동작합니다. 귀여운 폰트 중 Jua·Gaegu는 한글도 지원하고, 나머지 폰트는 영문을 권장해요. 도트 폰트는 한 글자씩 찍히듯 써집니다. 글씨 설정을 바꾸면 완성된 모습을 잠깐 보여줍니다.':'Works together with the blow-out animation. Of the cute fonts, Jua and Gaegu also support Korean; English is recommended for the others. Pixel fonts are typed out one character at a time. Changing the text settings briefly shows the finished message.',
     'GIF로 저장':'Save as GIF', '이미지를 이 영역에 끌어다 놓아도 됩니다.':'You can also drag and drop an image here.',
     'GIF 다시 내려받기':'Download GIF again',
     '설정':'Settings', '세로 픽셀':'Height in pixels', '초 이미지 선택':'Choose candle image', '불 Y 위치':'Flame Y position',
@@ -1668,8 +1711,8 @@
       }
     });
     while (walker.nextNode()){ const n = walker.currentNode; i18nTargets.push({ node:n, ko:n.nodeValue }); }
-    document.querySelectorAll('[placeholder],[aria-label],[alt],[title]').forEach(el => {
-      for (const a of ['placeholder', 'aria-label', 'alt', 'title']){
+    document.querySelectorAll('[placeholder],[aria-label],[alt],[title],[label]').forEach(el => {
+      for (const a of ['placeholder', 'aria-label', 'alt', 'title', 'label']){
         const v = el.getAttribute(a);
         if (v && HANGUL.test(v)) i18nTargets.push({ el, attr:a, ko:v });
       }
