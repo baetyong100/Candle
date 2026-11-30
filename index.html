@@ -81,6 +81,11 @@
     background:transparent;color:var(--muted);border:1px solid var(--line);
     border-radius:6px;padding:5px 10px;font-size:.82rem;margin-top:10px;
   }
+  button.bgx{
+    justify-self:start;background:var(--panel-2);color:var(--text);border:1px solid var(--line);
+    border-radius:6px;width:36px;height:32px;font-size:1rem;line-height:1;padding:0;
+  }
+  button.bgx[aria-pressed="true"]{background:var(--flame);color:var(--flame-ink);border-color:var(--flame)}
   button.primary{
     width:100%;
     background:var(--flame);color:var(--flame-ink);
@@ -149,8 +154,9 @@
       <div class="row two">
         <label for="bgc">배경색</label>
         <input id="bgc" type="color" value="#14101c">
-        <span></span>
+        <button id="bgNone" class="bgx" type="button" aria-pressed="false" aria-label="배경 없음 (투명 GIF로 저장)" title="배경 없음 (투명 GIF로 저장)">✕</button>
       </div>
+      <p id="bgHint" class="hint" style="text-align:left;margin-top:8px" hidden>배경이 투명한 GIF로 저장됩니다. GIF는 반투명을 표현하지 못해 빛 번짐·보케·연기는 점점이 찍힌 질감으로 저장돼요.</p>
     </fieldset>
 
     <fieldset>
@@ -190,7 +196,7 @@
         <input id="fx" type="number" value="750">
         <input id="fy" type="number" value="1000" aria-label="불 Y 위치">
       </div>
-      <p class="hint" style="text-align:left;margin-top:8px">미리보기를 클릭하거나 드래그해도 됩니다. 십자선이 불의 아랫부분(심지 끝)입니다. 빛의 중심도 불을 따라갑니다.</p>
+      <p class="hint" style="text-align:left;margin-top:8px">미리보기를 클릭하거나 드래그해도 됩니다. 십자선이 불의 아랫부분(심지 끝)입니다. 빛의 중심도 불을 따라갑니다. 불꽃이 여러 개면 십자선은 무리의 가운데이고, 불꽃을 직접 끌면 그 불꽃만 움직입니다. 빈 곳을 누르면 전체가 이동합니다.</p>
       <label class="check"><input id="guide" type="checkbox" checked> 위치 가이드 보기 (저장 시 제외)</label>
     </fieldset>
 
@@ -201,6 +207,17 @@
         <input id="size" type="range" min="60" max="1000" value="320">
         <output for="size">320px</output>
       </div>
+      <div class="row">
+        <label for="fCount">불꽃 개수</label>
+        <input id="fCount" type="range" min="1" max="10" value="1">
+        <output for="fCount">1</output>
+      </div>
+      <div class="row">
+        <label for="fGap">불꽃 간격</label>
+        <input id="fGap" type="range" min="30" max="200" value="70">
+        <output for="fGap">70%</output>
+      </div>
+      <button id="fReset" class="ghost" type="button" style="margin-top:8px">개별 위치 초기화</button>
       <div class="row">
         <label for="sway">흔들림</label>
         <input id="sway" type="range" min="0" max="20" value="10">
@@ -221,10 +238,16 @@
       <div class="row two">
         <label for="pal">불 색</label>
         <select id="pal">
-          <option value="classic">주황 불</option>
-          <option value="blue">푸른 불</option>
+          <option value="red">빨간 불</option>
+          <option value="classic" selected>주황 불</option>
+          <option value="yellow">노랑 불</option>
           <option value="green">초록 불</option>
+          <option value="blue">파란 불</option>
+          <option value="indigo">남색 불</option>
           <option value="purple">보라 불</option>
+          <option value="black">검은 불</option>
+          <option value="white">흰 불</option>
+          <option value="pink">분홍 불</option>
         </select>
         <span></span>
       </div>
@@ -423,27 +446,45 @@
   const bctx = base.getContext('2d');
 
   const THEMES = {
+    red:{
+      ramp:['#7a0a10','#b3121a','#e0262b','#f24a3a','#ff7a5f','#ffd2c4'],
+      glow:'230,40,40', hot:'255,170,150', lamp:'235,70,60'},
     classic:{
       ramp:['#e0430d','#f9760f','#ff9c1b','#ffbd2c','#ffdd52','#fff1a6'],
       glow:'255,120,30', hot:'255,214,140', lamp:'255,148,58'},
-    blue:{
-      ramp:['#1d3fb8','#2b63e0','#3f8cf5','#6db5fb','#a6dcff','#e6f7ff'],
-      glow:'70,130,255', hot:'190,225,255', lamp:'90,150,255'},
+    yellow:{
+      ramp:['#c9a000','#e6bf00','#ffd60a','#ffe34d','#fff07a','#fffbd1'],
+      glow:'255,215,40', hot:'255,245,160', lamp:'255,225,80'},
     green:{
       ramp:['#0d6b2f','#13923f','#25b955','#58d56a','#a2ea7a','#eaffc8'],
       glow:'60,210,100', hot:'220,255,170', lamp:'90,220,120'},
+    blue:{
+      ramp:['#1d3fb8','#2b63e0','#3f8cf5','#6db5fb','#a6dcff','#e6f7ff'],
+      glow:'70,130,255', hot:'190,225,255', lamp:'90,150,255'},
+    indigo:{
+      ramp:['#1a1a6e','#2b2f9e','#3f46c8','#6670e0','#9aa2f2','#dfe2ff'],
+      glow:'70,80,220', hot:'185,190,255', lamp:'90,100,230'},
     purple:{
       ramp:['#5a1fb0','#7a2fd6','#9b45ee','#bf6cf5','#e29cfa','#fbe6ff'],
-      glow:'170,90,250', hot:'245,200,255', lamp:'180,110,250'}
+      glow:'170,90,250', hot:'245,200,255', lamp:'180,110,250'},
+    black:{
+      ramp:['#0a0a0d','#17171d','#25252e','#383844','#52525f','#85859a'],
+      glow:'150,140,190', hot:'170,160,205', lamp:'120,110,160'},
+    white:{
+      ramp:['#b9c0cf','#d3d8e3','#e6e9f0','#f3f5f9','#fbfcfe','#ffffff'],
+      glow:'230,236,255', hot:'255,255,255', lamp:'225,232,255'},
+    pink:{
+      ramp:['#c2185b','#e0407e','#f06292','#f78fb3','#fbb5cd','#ffe3ee'],
+      glow:'255,100,170', hot:'255,200,225', lamp:'255,120,180'}
   };
 
   const state = {
     w:1500, h:2000, bg:'#14101c',
     img:null, fit:'contain', iscale:1, ix:0, iy:0,
     fx:750, fy:1000,
-    size:320, sway:1, falpha:100, style:'smooth', fps:10, nFrames:8, pal:'classic', embers:true,
+    size:320, fCount:1, fGap:70, fSel:-1, fOff:Array.from({ length:10 }, () => ({ dx:0, dy:0 })), sway:1, falpha:100, style:'smooth', fps:10, nFrames:8, pal:'classic', embers:true,
     glow:true, light:60, spread:50, dark:55, flicker:false,
-    bokeh:true, bokehI:50, bokehR:50, bokehAnim:false,
+    bokeh:true, bokehI:50, bokehR:50, bokehAnim:false, bgNone:false,
     spark:true, spN:24, spS:50, spR:50,
     guide:true
   };
@@ -695,6 +736,25 @@
     'Silkscreen':{ kind:'pixel', fb:'"Courier New",monospace' },
     'DotGothic16':{ kind:'pixel', fb:'"Courier New",monospace' }
   };
+  /* 글씨 색에서 어울리는 발광색 계산: 같은 색상을 더 선명하게, 무채색은 은은한 흰빛 */
+  function textGlow(hex){
+    const [r8, g8, b8] = hexToRgb(hex), r = r8 / 255, g = g8 / 255, b = b8 / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    if (sat < 0.12){
+      const v = Math.round(Math.max(l, 0.75) * 255);
+      return v + ',' + v + ',' + v;
+    }
+    let h;
+    if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    const S = Math.max(0.8, sat), L = 0.58;
+    const cc = (1 - Math.abs(2 * L - 1)) * S, x = cc * (1 - Math.abs((h / 60) % 2 - 1)), m = L - cc / 2;
+    let rr = 0, gg = 0, bb = 0;
+    if (h < 60){ rr = cc; gg = x; } else if (h < 120){ rr = x; gg = cc; } else if (h < 180){ gg = cc; bb = x; }
+    else if (h < 240){ gg = x; bb = cc; } else if (h < 300){ rr = x; bb = cc; } else { rr = cc; bb = x; }
+    return Math.round((rr + m) * 255) + ',' + Math.round((gg + m) * 255) + ',' + Math.round((bb + m) * 255);
+  }
   function msgFamily(){
     return '"' + state.msgFont + '",' + (FONTS[state.msgFont] || FONTS['Great Vibes']).fb;
   }
@@ -737,7 +797,7 @@
     if (p < 0) return;
     const lines = msgLines();
     if (!lines.length) return;
-    const th = THEMES[state.pal];
+    const gl = textGlow(state.msgColor);
     const sum = lines.reduce((a, l) => a + l.w, 0);
     let acc = 0;
     c.save();
@@ -755,7 +815,7 @@
       mctx.font = l.size + 'px ' + msgFamily();
       mctx.textBaseline = 'alphabetic';
       mctx.textAlign = 'left';
-      mctx.shadowColor = 'rgba(' + th.lamp + ',0.85)';
+      mctx.shadowColor = 'rgba(' + gl + ',0.85)';
       mctx.shadowBlur = l.size * 0.14;
       mctx.fillStyle = state.msgColor;
       mctx.fillText(l.text, pad, by);
@@ -791,8 +851,8 @@
         const rr = l.size * 0.16;
         const g2 = c.createRadialGradient(tx, ty, 0, tx, ty, rr);
         g2.addColorStop(0, 'rgba(255,248,225,0.95)');
-        g2.addColorStop(0.35, 'rgba(' + th.lamp + ',0.55)');
-        g2.addColorStop(1, 'rgba(' + th.lamp + ',0)');
+        g2.addColorStop(0.35, 'rgba(' + gl + ',0.55)');
+        g2.addColorStop(1, 'rgba(' + gl + ',0)');
         c.fillStyle = g2;
         c.beginPath(); c.arc(tx, ty, rr, 0, Math.PI * 2); c.fill();
         c.globalCompositeOperation = 'source-over';
@@ -805,17 +865,45 @@
     return document.fonts.load('64px "' + state.msgFont + '"', (state.msgName + state.msgText) || 'Merry Christmas').then(() => { render(); }).catch(() => {});
   }
 
+  /* ---------- 불꽃 여러 개 배치 ---------- */
+  function flameGap(){
+    const n = state.fCount;
+    if (n <= 1) return 0;
+    return Math.min(state.size * state.fGap / 100, state.w * 0.92 / (n - 1));
+  }
+  function flamePositions(){
+    const n = state.fCount, gap = flameGap(), arr = [];
+    for (let j = 0; j < n; j++){
+      const v = Math.sin(j * 12.9898 + 4.1) * 43758.5453, r = v - Math.floor(v);
+      const o = state.fOff[j];
+      arr.push({
+        x:state.fx + (j - (n - 1) / 2) * gap + o.dx,
+        y:state.fy + o.dy,
+        s:n === 1 ? 1 : 0.86 + 0.14 * r,
+        ph:j * 3
+      });
+    }
+    return arr;
+  }
+  // 불꽃 무리 중심에서 가장 먼 불꽃까지의 거리
+  function flameSpan(){
+    let m = 0;
+    for (const fl of flamePositions()) m = Math.max(m, Math.hypot(fl.x - state.fx, fl.y - state.fy));
+    return m;
+  }
+
   /* 촛불이 꺼진 뒤 심지에서 피어오르는 연기와 불씨 */
-  function drawSmoke(c){
+  function drawSmoke(c, fl){
     const T = scene.smokeT;
     if (T < 0 && scene.ember <= 0.02) return;
-    const H = state.size, dir = state.blowDir === 'left' ? 1 : -1;
+    const H = state.size * fl.s, dir = state.blowDir === 'left' ? 1 : -1;
     c.save();
-    c.translate(Math.round(state.fx), Math.round(state.fy));
+    c.translate(Math.round(fl.x), Math.round(fl.y));
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
     if (T >= 0){
-      const WS = [{ d:0, ph:0.3, am:1 }, { d:0.07, ph:2.1, am:-0.8 }, { d:0.15, ph:4.0, am:0.6 }];
+      const q0 = fl.ph * 0.7;
+      const WS = [{ d:0, ph:0.3 + q0, am:1 }, { d:0.07, ph:2.1 + q0, am:-0.8 }, { d:0.15, ph:4.0 + q0, am:0.6 }];
       for (const w of WS){
         for (let k = 0; k < 28; k++){
           const a = (T - (w.d + k * 0.015)) / 0.55;
@@ -847,12 +935,21 @@
 
   function drawFlame(c, f){
     if (!tex.length) return;
-    const N = state.nFrames, th = THEMES[state.pal], H = state.size;
-    const ff = scene.fo != null ? scene.fo : f;
-    const fi = ff % tex.length, meta = texMeta[fi];
+    const N = state.nFrames;
     if (state.bokeh && state.bokehAnim) drawBokeh(c, f / N, scene.X);
+    const fps = flamePositions();
+    for (const fl of fps) drawOneFlame(c, f, fl);
+    for (const fl of fps) drawSmoke(c, fl);
+    if (state.spark) drawSparkles(c, f / N);
+    drawMessage(c);
+  }
+
+  function drawOneFlame(c, f, fl){
+    const N = state.nFrames, th = THEMES[state.pal], H = state.size * fl.s;
+    const ff = (scene.fo != null ? scene.fo : f) + fl.ph;
+    const fi = ff % tex.length, meta = texMeta[fi];
     const FA = state.falpha / 100 * scene.FA;
-    const ax = Math.round(state.fx), ay = Math.round(state.fy);
+    const ax = Math.round(fl.x), ay = Math.round(fl.y);
 
     if (scene.flameOn && FA > 0.003){
       c.save();
@@ -872,7 +969,7 @@
       c.drawImage(tex[fi], -0.6 * H, -1.04 * H, 1.2 * H, 1.08 * H);
       c.shadowBlur = 0; c.shadowColor = 'transparent';
 
-      c.globalCompositeOperation = 'screen';
+      c.globalCompositeOperation = state.bgNone ? 'source-atop' : 'screen';
       const bg = c.createRadialGradient(0, -H * 0.25, 0, 0, -H * 0.25, H * 0.5);
       bg.addColorStop(0, 'rgba(' + th.hot + ',0.22)');
       bg.addColorStop(1, 'rgba(' + th.hot + ',0)');
@@ -890,8 +987,9 @@
       const PS = [0.04, 0.19, 0.36, 0.52, 0.69, 0.86];
       const OX = [-0.07, 0.09, -0.03, 0.06, -0.09, 0.03];
       const SZ = [1, 0.7, 1.2, 0.8, 1.0, 0.65];
-      for (let i = 0; i < 6; i++){
-        const q = (f / N + PS[i]) % 1, a = Math.sin(Math.PI * q);
+      const ns = state.fCount > 1 ? Math.max(2, Math.round(6 / Math.sqrt(state.fCount))) : 6;
+      for (let i = 0; i < ns; i++){
+        const q = ((f + fl.ph) / N + PS[i]) % 1, a = Math.sin(Math.PI * q);
         if (a < 0.05) continue;
         const x = tipX * 0.8 + OX[i] * H + H * 0.05 * Math.sin((q + PS[i]) * Math.PI * 2) + scene.lean * H * 0.4 * q;
         const y = tipY * 0.85 - H * 0.6 * q;
@@ -905,9 +1003,6 @@
       }
       c.restore();
     }
-    drawSmoke(c);
-    if (state.spark) drawSparkles(c, f / N);
-    drawMessage(c);
   }
 
   /* ---------- 배경 + 이미지 ---------- */
@@ -932,8 +1027,10 @@
   function drawRaw(){
     raw.width = state.w; raw.height = state.h;
     base.width = state.w; base.height = state.h;
-    rctx.fillStyle = state.bg;
-    rctx.fillRect(0, 0, state.w, state.h);
+    if (!state.bgNone){
+      rctx.fillStyle = state.bg;
+      rctx.fillRect(0, 0, state.w, state.h);
+    }
     if (state.img){
       const iw = state.img.naturalWidth, ih = state.img.naturalHeight;
       let s;
@@ -971,7 +1068,7 @@
       });
     }
   })();
-  function bokehRadius(){ return state.bokehR / 100 * state.size * 3.0; }
+  function bokehRadius(){ return state.bokehR / 100 * state.size * 3.0 + flameSpan() * 0.8; }
 
   // t: 0~1 반복 위상(반짝임 켰을 때), null이면 정지된 보케
   function drawBokeh(c, t, mul){
@@ -1025,7 +1122,7 @@
       });
     }
   })();
-  function sparkRadius(){ return state.spR / 100 * state.size * 3.0; }
+  function sparkRadius(){ return state.spR / 100 * state.size * 3.0 + flameSpan() * 0.8; }
 
   function star(c, r){
     const q = r * 0.14;
@@ -1086,6 +1183,7 @@
   function drawLit(mul){
     bctx.globalCompositeOperation = 'source-over';
     bctx.globalAlpha = 1;
+    bctx.clearRect(0, 0, state.w, state.h);
     bctx.drawImage(raw, 0, 0);
     if (state.glow) drawGlow(mul);
     if (state.bokeh && !state.bokehAnim) drawBokeh(bctx, null, mul);
@@ -1100,37 +1198,45 @@
     const off = state.blow ? scene.off : 0;
     if (state.dark > 0 || off > 0){
       const D = state.dark / 100, Doff = 0.62 + 0.2 * D;
-      const g = bctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.6);
+      const r0 = flameSpan();
+      const g = bctx.createRadialGradient(cx, cy, r0, cx, cy, r0 + R * 1.6);
       for (let i = 0; i <= 12; i++){
         const t = i / 12;
         const a0 = D * (1 - Math.exp(-3.2 * Math.pow(t, 1.3)));
         g.addColorStop(t, 'rgba(8,5,18,' + (a0 + (Doff - a0) * off).toFixed(4) + ')');
       }
+      bctx.globalCompositeOperation = state.bgNone ? 'source-atop' : 'source-over';
       bctx.fillStyle = g;
       bctx.fillRect(0, 0, W, H);
+      bctx.globalCompositeOperation = 'source-over';
     }
 
     const I = Math.max(0, state.light / 100 * mul);
     if (I > 0){
-      bctx.globalCompositeOperation = 'screen';
-      const g1 = bctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-      for (let i = 0; i <= 12; i++){
-        const t = i / 12;
-        const a = i === 12 ? 0 : Math.min(1, I * 0.62 * Math.exp(-4.2 * Math.pow(t, 1.1)));
-        g1.addColorStop(t, 'rgba(' + th.lamp + ',' + a.toFixed(4) + ')');
-      }
-      bctx.fillStyle = g1;
-      bctx.fillRect(0, 0, W, H);
+      bctx.globalCompositeOperation = state.bgNone ? 'source-atop' : 'screen';
+      const FPS = flamePositions();
+      const kf = FPS.length > 1 ? Math.min(1, 1.5 / Math.pow(FPS.length, 0.7)) : 1;
+      for (const fl of FPS){
+        const lx = fl.x, ly = fl.y - state.size * fl.s * 0.42, Ij = I * kf;
+        const g1 = bctx.createRadialGradient(lx, ly, 0, lx, ly, R);
+        for (let i = 0; i <= 12; i++){
+          const t = i / 12;
+          const a = i === 12 ? 0 : Math.min(1, Ij * 0.62 * Math.exp(-4.2 * Math.pow(t, 1.1)));
+          g1.addColorStop(t, 'rgba(' + th.lamp + ',' + a.toFixed(4) + ')');
+        }
+        bctx.fillStyle = g1;
+        bctx.fillRect(lx - R, ly - R, R * 2, R * 2);
 
-      const r2 = R * 0.22;
-      const g2 = bctx.createRadialGradient(cx, cy, 0, cx, cy, r2);
-      for (let i = 0; i <= 8; i++){
-        const t = i / 8;
-        const a = i === 8 ? 0 : Math.min(1, I * 0.55 * Math.exp(-3.5 * t));
-        g2.addColorStop(t, 'rgba(' + th.hot + ',' + a.toFixed(4) + ')');
+        const r2 = R * 0.22;
+        const g2 = bctx.createRadialGradient(lx, ly, 0, lx, ly, r2);
+        for (let i = 0; i <= 8; i++){
+          const t = i / 8;
+          const a = i === 8 ? 0 : Math.min(1, Ij * 0.55 * Math.exp(-3.5 * t));
+          g2.addColorStop(t, 'rgba(' + th.hot + ',' + a.toFixed(4) + ')');
+        }
+        bctx.fillStyle = g2;
+        bctx.fillRect(lx - r2, ly - r2, r2 * 2, r2 * 2);
       }
-      bctx.fillStyle = g2;
-      bctx.fillRect(0, 0, W, H);
       bctx.globalCompositeOperation = 'source-over';
     }
   }
@@ -1139,6 +1245,7 @@
 
   /* ---------- 미리보기 ---------- */
   function render(){
+    ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.drawImage(base, 0, 0);
     drawFlame(ctx, frameIdx);
     if (state.guide){
@@ -1151,6 +1258,22 @@
       ctx.moveTo(ax - L, ay); ctx.lineTo(ax + L, ay);
       ctx.moveTo(ax, ay - L); ctx.lineTo(ax, ay + L);
       ctx.stroke();
+      if (state.fCount > 1){
+        ctx.fillStyle = 'rgba(143,208,255,.95)';
+        for (const fl of flamePositions()){
+          ctx.beginPath();
+          ctx.arc(fl.x, fl.y, Math.max(4, state.w / 400), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const sel = flamePositions()[state.fSel];
+        if (sel){
+          ctx.strokeStyle = 'rgba(143,208,255,.95)';
+          ctx.lineWidth = Math.max(2, state.w / 600);
+          ctx.beginPath();
+          ctx.arc(sel.x, sel.y, Math.max(14, state.w / 100), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
   }
@@ -1185,15 +1308,32 @@
 
   function rebaseAndRender(){ drawRaw(); refresh(); }
 
+  // 캔버스가 작아져도 불이 화면 밖으로 나가지 않게만 보정 (그 외에는 위치 고정)
+  function keepInCanvas(){
+    state.fx = clamp(state.fx, 0, state.w); state.fy = clamp(state.fy, 0, state.h);
+    $('fx').value = Math.round(state.fx); $('fy').value = Math.round(state.fy);
+  }
   $('cw').addEventListener('change', e => {
     state.w = clamp(+e.target.value || 1500, 100, 4000); e.target.value = state.w;
+    keepInCanvas();
     rebaseAndRender();
   });
   $('ch').addEventListener('change', e => {
     state.h = clamp(+e.target.value || 2000, 100, 4000); e.target.value = state.h;
+    keepInCanvas();
     rebaseAndRender();
   });
-  $('bgc').addEventListener('input', e => { state.bg = e.target.value; rebaseAndRender(); });
+  function syncBg(){
+    $('bgNone').setAttribute('aria-pressed', String(state.bgNone));
+    $('bgHint').hidden = !state.bgNone;
+    $('bgc').style.opacity = state.bgNone ? '0.4' : '1';
+  }
+  $('bgc').addEventListener('input', e => {
+    state.bg = e.target.value;
+    if (state.bgNone){ state.bgNone = false; syncBg(); }
+    rebaseAndRender();
+  });
+  $('bgNone').addEventListener('click', () => { state.bgNone = !state.bgNone; syncBg(); rebaseAndRender(); });
   $('fit').addEventListener('change', e => { state.fit = e.target.value; rebaseAndRender(); });
 
   const sliders = {
@@ -1201,6 +1341,8 @@
     ix:v => { state.ix = v; return v; },
     iy:v => { state.iy = v; return v; },
     size:v => { state.size = v; return v + 'px'; },
+    fCount:v => { state.fCount = v; return v; },
+    fGap:v => { state.fGap = v; return v + '%'; },
     sway:v => { state.sway = v / 10; return (v / 10).toFixed(1); },
     fps:v => { state.fps = v; return v + 'fps'; },
     light:v => { state.light = v; return v; },
@@ -1275,10 +1417,8 @@
     const im = new Image();
     im.onload = () => {
       state.img = im;
-      if (state.fit === 'contain' && Math.abs(im.naturalWidth / im.naturalHeight - state.w / state.h) < 0.01) { /* 비율 동일 */ }
-      setPos(state.w / 2, state.h * 0.4);
-      rebaseAndRender();
-      status('이미지를 불러왔어요. 불 위치를 심지 끝으로 옮겨 주세요.');
+      rebaseAndRender();   // 불 위치는 이미지와 상관없이 그대로 유지
+      status('이미지를 불러왔어요. 불 위치는 그대로 유지돼요.');
     };
     im.onerror = () => status('이미지를 읽을 수 없어요. 다른 파일로 시도해 보세요.');
     im.src = url;
@@ -1286,7 +1426,6 @@
   $('file').addEventListener('change', e => loadFile(e.target.files[0]));
   $('clearImg').addEventListener('click', () => {
     state.img = null; $('file').value = '';
-    setPos(state.w / 2, state.h * 0.484);
     rebaseAndRender();
   });
   const wrap = document.querySelector('.canvas-wrap');
@@ -1302,15 +1441,58 @@
       (e.clientY - r.top) / r.height * cv.height
     ];
   }
+  // 불꽃 여러 개일 때: 눌린 위치에 있는 불꽃 찾기 (없으면 -1)
+  function pickFlame(x, y){
+    if (state.fCount <= 1) return -1;
+    let best = -1, bestD = 1e9;
+    flamePositions().forEach((fl, j) => {
+      const S = state.size * fl.s;
+      if (Math.abs(x - fl.x) <= S * 0.32 && y >= fl.y - S * 1.0 && y <= fl.y + S * 0.12){
+        const d = Math.abs(x - fl.x);
+        if (d < bestD){ bestD = d; best = j; }
+      }
+    });
+    return best;
+  }
+  let dragIdx = -1, grabX = 0, grabY = 0;
+  function moveFlame(j, x, y){
+    const n = state.fCount, base = state.fx + (j - (n - 1) / 2) * flameGap();
+    const nx = clamp(x - grabX, 0, state.w), ny = clamp(y - grabY, 0, state.h);
+    state.fOff[j].dx = nx - base;
+    state.fOff[j].dy = ny - state.fy;
+    refresh();
+  }
   cv.addEventListener('pointerdown', e => {
     dragging = true; cv.setPointerCapture(e.pointerId);
-    const [x, y] = pointerPos(e); setPos(x, y);
+    const [x, y] = pointerPos(e);
+    dragIdx = pickFlame(x, y);
+    state.fSel = dragIdx;
+    if (dragIdx >= 0){
+      const fl = flamePositions()[dragIdx];
+      grabX = x - fl.x; grabY = y - fl.y;
+      cv.style.cursor = 'grabbing';
+      refresh();
+    } else {
+      setPos(x, y);
+    }
   });
   cv.addEventListener('pointermove', e => {
-    if (!dragging) return;
-    const [x, y] = pointerPos(e); setPos(x, y);
+    const [x, y] = pointerPos(e);
+    if (!dragging){
+      cv.style.cursor = pickFlame(x, y) >= 0 ? 'grab' : 'crosshair';
+      return;
+    }
+    if (dragIdx >= 0) moveFlame(dragIdx, x, y); else setPos(x, y);
   });
-  ['pointerup','pointercancel'].forEach(t => cv.addEventListener(t, () => { dragging = false; }));
+  ['pointerup','pointercancel'].forEach(t => cv.addEventListener(t, () => {
+    dragging = false; dragIdx = -1;
+    cv.style.cursor = 'crosshair';
+  }));
+  $('fReset').addEventListener('click', () => {
+    state.fOff.forEach(o => { o.dx = 0; o.dy = 0; });
+    state.fSel = -1;
+    refresh();
+  });
 
   function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
   let lastStatus = null;
@@ -1442,6 +1624,53 @@
     return out;
   }
 
+  /* 투명 배경용: 불투명 픽셀만 표본으로 모음 */
+  function collectOpaque(data, maxN, out){
+    let cnt = 0;
+    for (let o = 3; o < data.length; o += 4) if (data[o] >= 40) cnt++;
+    if (!cnt) return;
+    const step = Math.max(1, Math.floor(cnt / maxN));
+    let k = 0;
+    for (let o = 0; o < data.length; o += 4){
+      if (data[o + 3] < 40) continue;
+      if (k++ % step === 0) out.push((data[o] << 16) | (data[o + 1] << 8) | data[o + 2]);
+    }
+  }
+
+  /* 투명 배경용: 알파를 디더링해 투명(255번)/불투명으로 나눔 → 반투명 효과가 점점이 찍힌 질감으로 남음 */
+  function indexRegionA(data, W, H, pal, cache, amp){
+    const out = new Uint8Array(W * H);
+    let k = 0, o = 0;
+    for (let y = 0; y < H; y++){
+      const by = (y & 7) * 8;
+      for (let x = 0; x < W; x++, o += 4, k++){
+        const a = data[o + 3];
+        const t = B8[by + (x & 7)];
+        if (a <= (t + 0.5) * 255){ out[k] = 255; continue; }
+        let r = data[o], g = data[o + 1], b = data[o + 2];
+        if (amp){
+          const d = t * amp;
+          r = Math.min(255, Math.max(0, r + d));
+          g = Math.min(255, Math.max(0, g + d));
+          b = Math.min(255, Math.max(0, b + d));
+        }
+        const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+        let c = cache[key];
+        if (c < 0){
+          let best = 1e9; c = 0;
+          for (let j = 0; j < 255; j++){
+            const p = pal[j], dr = p[0] - r, dg = p[1] - g, db = p[2] - b;
+            const dd = dr * dr + dg * dg + db * db;
+            if (dd < best){ best = dd; c = j; if (dd === 0) break; }
+          }
+          cache[key] = c;
+        }
+        out[k] = c;
+      }
+    }
+    return out;
+  }
+
   function u16(a, v){ a.push(v & 255, (v >> 8) & 255); }
 
   function subBlocks(bytes){
@@ -1482,7 +1711,62 @@
       status('프레임을 그리는 중…'); await tick();
       let pal, frames = [];          // frames: {rx,ry,rw,rh,idx}
 
-      if (state.blow){
+      if (state.bgNone){
+        const Tn = state.blow ? blowTotal() : N;
+        const { nL, nB } = blowCounts();
+        const fullGrabT = i => {
+          if (state.blow) applyScene(i);
+          drawLit(state.blow ? curLight(i) : (flick ? lightMul(i) : 1));
+          cc.globalCompositeOperation = 'source-over';
+          cc.globalAlpha = 1;
+          cc.clearRect(0, 0, W, H);
+          cc.drawImage(base, 0, 0);
+          drawFlame(cc, i);
+          return cc.getImageData(0, 0, W, H).data;
+        };
+        const samples = [];
+        const keys = state.blow
+          ? Array.from(new Set([0, nL + (nB >> 1), nL + nB - 1, Tn - 1]))
+          : Array.from(new Set([0, N >> 1]));
+        for (const k of keys){
+          status('색을 분석하는 중…'); await tick();
+          const dk = fullGrabT(k);
+          collectOpaque(dk, 25000, samples);
+          const mb = (state.blow && k === Tn - 1 && state.xmas) ? msgBounds() : null;
+          if (mb){
+            for (let y = mb.y; y < mb.y + mb.h; y += 2){
+              for (let x = mb.x; x < mb.x + mb.w; x += 2){
+                const o = (y * W + x) * 4;
+                if (dk[o + 3] >= 40) samples.push((dk[o] << 16) | (dk[o + 1] << 8) | dk[o + 2]);
+              }
+            }
+          }
+        }
+        if (!samples.length) samples.push(0);
+        pal = medianCut(samples, 255);
+        pal[255] = [0, 0, 0];
+        for (let i = 0; i < Tn; i++){
+          status('프레임 만드는 중…', ' ' + (i + 1) + ' / ' + Tn); await tick();
+          const idx = indexRegionA(fullGrabT(i), W, H, pal, cache, amp);
+          let x0 = W, y0 = H, x1 = -1, y1 = -1;
+          for (let y = 0; y < H; y++){
+            const o = y * W;
+            for (let x = 0; x < W; x++){
+              if (idx[o + x] !== 255){
+                if (x < x0) x0 = x; if (x > x1) x1 = x;
+                if (y < y0) y0 = y; y1 = y;
+              }
+            }
+          }
+          if (x1 < 0){
+            frames.push({ rx:0, ry:0, rw:1, rh:1, idx:Uint8Array.of(255) });
+          } else {
+            const rw = x1 - x0 + 1, rh = y1 - y0 + 1, cr = new Uint8Array(rw * rh);
+            for (let y = 0; y < rh; y++) cr.set(idx.subarray((y0 + y) * W + x0, (y0 + y) * W + x0 + rw), y * rw);
+            frames.push({ rx:x0, ry:y0, rw, rh, idx:cr });
+          }
+        }
+      } else if (state.blow){
         const { nL, nB } = blowCounts();
         const T = blowTotal();
         const fullGrab = i => {
@@ -1554,7 +1838,8 @@
         drawLit(1);
         const baseFull = bctx.getImageData(0, 0, W, H).data;
         const S = state.size, ax = Math.round(state.fx), ay = Math.round(state.fy);
-        let hw = S * 0.95, topE = S * 1.8, botE = S * 0.4;
+        const spanE = flameSpan();
+        let hw = S * 0.95 + spanE, topE = S * 1.8 + spanE, botE = S * 0.4 + spanE;
         if (state.bokeh && state.bokehAnim){
           const RE = bokehRadius() * 1.4;
           hw = Math.max(hw, RE); topE = Math.max(topE, RE + S * 0.45); botE = Math.max(botE, RE - S * 0.45);
@@ -1633,7 +1918,9 @@
         status('GIF로 묶는 중…', ' ' + (i + 1) + ' / ' + frames.length); await tick();
         const fr = frames[i];
         const dl = (state.blow && i === frames.length - 1) ? Math.max(delay, 100) : delay;
-        const g = [0x21, 0xF9, 0x04, (1 << 2), dl & 255, (dl >> 8) & 255, 0, 0];
+        const g = state.bgNone
+          ? [0x21, 0xF9, 0x04, (2 << 2) | 1, dl & 255, (dl >> 8) & 255, 255, 0]
+          : [0x21, 0xF9, 0x04, (1 << 2), dl & 255, (dl >> 8) & 255, 0, 0];
         const d = [0x2C]; u16(d, fr.rx); u16(d, fr.ry); u16(d, fr.rw); u16(d, fr.rh); d.push(0x00, 0x08);
         parts.push(new Uint8Array(g), new Uint8Array(d));
         parts.push(...subBlocks(lzwEncode(fr.idx)));
@@ -1669,10 +1956,10 @@
     '초 이미지':'Candle image', '맞춤 방식':'Fit', '전체 보이기':'Contain', '꽉 채우기':'Cover', '원본 크기':'Original size',
     '이미지 크기':'Image scale', '좌우 이동':'Shift X', '상하 이동':'Shift Y', '이미지 지우기':'Clear image',
     '불 위치':'Flame position',
-    '미리보기를 클릭하거나 드래그해도 됩니다. 십자선이 불의 아랫부분(심지 끝)입니다. 빛의 중심도 불을 따라갑니다.':'You can also click or drag on the preview. The crosshair marks the base of the flame (the wick tip), and the light follows it.',
+    '미리보기를 클릭하거나 드래그해도 됩니다. 십자선이 불의 아랫부분(심지 끝)입니다. 빛의 중심도 불을 따라갑니다. 불꽃이 여러 개면 십자선은 무리의 가운데이고, 불꽃을 직접 끌면 그 불꽃만 움직입니다. 빈 곳을 누르면 전체가 이동합니다.':'You can also click or drag on the preview. The crosshair marks the base of the flame (the wick tip), and the light follows it. With several flames, the crosshair marks the center of the group; drag a flame to move just that one, or click an empty spot to move them all.',
     '위치 가이드 보기 (저장 시 제외)':'Show position guide (not saved)',
-    '불꽃':'Flame', '불 크기':'Flame size', '흔들림':'Sway', '속도':'Speed', '프레임 수':'Frames', '불 색':'Flame color',
-    '주황 불':'Orange', '푸른 불':'Blue', '초록 불':'Green', '보라 불':'Purple',
+    '불꽃':'Flame', '불 크기':'Flame size', '개별 위치 초기화':'Reset individual positions', '불꽃 개수':'Flame count', '불꽃 간격':'Flame spacing', '흔들림':'Sway', '속도':'Speed', '프레임 수':'Frames', '불 색':'Flame color',
+    '빨간 불':'Red', '주황 불':'Orange', '노랑 불':'Yellow', '초록 불':'Green', '파란 불':'Blue', '남색 불':'Indigo', '보라 불':'Purple', '검은 불':'Black', '흰 불':'White', '분홍 불':'Pink',
     '불꽃 투명도':'Flame opacity', '그림체':'Style', '기본':'Default', '색연필':'Colored pencil', '불똥 날리기':'Floating sparks',
     '조명':'Lighting', '촛불 빛 효과':'Candle glow', '빛 세기':'Light intensity', '빛 퍼짐':'Light spread',
     '주변 어둡기':'Surrounding darkness', '빛 일렁임 (파일 용량 커짐)':'Light flicker (larger file)',
@@ -1692,8 +1979,10 @@
     '설정':'Settings', '세로 픽셀':'Height in pixels', '초 이미지 선택':'Choose candle image', '불 Y 위치':'Flame Y position',
     '예: Anna & Tom':'e.g. Anna & Tom', '저장된 GIF 미리보기':'Saved GIF preview',
     '촛불 – 초에 불 붙이기':'Candle – Light a candle',
+    '배경 없음 (투명 GIF로 저장)':'No background (save as transparent GIF)',
+    '배경이 투명한 GIF로 저장됩니다. GIF는 반투명을 표현하지 못해 빛 번짐·보케·연기는 점점이 찍힌 질감으로 저장돼요.':"The GIF will be saved with a transparent background. GIF can't do partial transparency, so glows, bokeh, and smoke are saved with a dotted texture.",
     '이미지 파일만 사용할 수 있어요.':'Only image files can be used.',
-    '이미지를 불러왔어요. 불 위치를 심지 끝으로 옮겨 주세요.':'Image loaded. Move the flame to the wick tip.',
+    '이미지를 불러왔어요. 불 위치는 그대로 유지돼요.':'Image loaded. The flame position stays where it is.',
     '이미지를 읽을 수 없어요. 다른 파일로 시도해 보세요.':"Couldn't read that image. Try another file.",
     '프레임을 그리는 중…':'Drawing frames…', '색을 분석하는 중…':'Analyzing colors…',
     '프레임 만드는 중…':'Building frames…', '색을 변환하는 중…':'Converting colors…', 'GIF로 묶는 중…':'Packing GIF…',
