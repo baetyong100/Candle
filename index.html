@@ -248,8 +248,26 @@
           <option value="black">검은 불</option>
           <option value="white">흰 불</option>
           <option value="pink">분홍 불</option>
+          <option value="custom">사용자 지정 (그라데이션)</option>
         </select>
         <span></span>
+      </div>
+      <div id="customFlame" hidden>
+        <div class="row" style="grid-template-columns:84px 1fr 1fr 1fr">
+          <label>그라데이션 색</label>
+          <input id="fc1" type="color" value="#7a1fff" aria-label="색 1">
+          <input id="fc2" type="color" value="#ff4d8d" aria-label="색 2">
+          <input id="fc3" type="color" value="#ffe08a" aria-label="색 3">
+        </div>
+        <div class="row two">
+          <label for="fdir">그라데이션 방향</label>
+          <select id="fdir">
+            <option value="edge">바깥 → 중심</option>
+            <option value="vertical">아래 → 위</option>
+          </select>
+          <span></span>
+        </div>
+        <p class="hint" style="text-align:left;margin-top:6px">바깥 → 중심: 첫 번째 색이 가장자리, 세 번째 색이 불꽃 중심입니다. 아래 → 위: 첫 번째 색이 아래, 세 번째 색이 위쪽입니다.</p>
       </div>
       <div class="row">
         <label for="falpha">불꽃 투명도</label>
@@ -390,6 +408,16 @@
       <div class="row two">
         <label for="msgColor">글씨 색</label>
         <input id="msgColor" type="color" value="#ffe7bf">
+        <input id="msgColor2" type="color" value="#8fd0ff" hidden aria-label="색 2">
+      </div>
+      <label class="check"><input id="msgGrad" type="checkbox"> 글씨 그라데이션</label>
+      <div class="row two" id="msgGradDirRow" hidden>
+        <label for="msgGradDir">그라데이션 방향</label>
+        <select id="msgGradDir">
+          <option value="h">가로</option>
+          <option value="v">세로</option>
+          <option value="d">대각선</option>
+        </select>
         <span></span>
       </div>
       <div class="row">
@@ -482,13 +510,13 @@
     w:1500, h:2000, bg:'#14101c',
     img:null, fit:'contain', iscale:1, ix:0, iy:0,
     fx:750, fy:1000,
-    size:320, fCount:1, fGap:70, fSel:-1, fOff:Array.from({ length:10 }, () => ({ dx:0, dy:0 })), sway:1, falpha:100, style:'smooth', fps:10, nFrames:8, pal:'classic', embers:true,
+    fc1:'#7a1fff', fc2:'#ff4d8d', fc3:'#ffe08a', fdir:'edge', size:320, fCount:1, fGap:70, fSel:-1, fOff:Array.from({ length:10 }, () => ({ dx:0, dy:0 })), sway:1, falpha:100, style:'smooth', fps:10, nFrames:8, pal:'classic', embers:true,
     glow:true, light:60, spread:50, dark:55, flicker:false,
     bokeh:true, bokehI:50, bokehR:50, bokehAnim:false, bgNone:false,
     spark:true, spN:24, spS:50, spR:50,
     guide:true
   };
-  Object.assign(state, { xmas:false, msgName:'', msgText:'Merry Christmas', msgFont:'Great Vibes', msgColor:'#ffe7bf', msgSize:9, msgX:50, msgY:22, tWrite:3, tHold:2, blow:false, blowDir:'left', tLit:1.5, tBlow:0.8, tSmoke:2.5, blowLoop:true });
+  Object.assign(state, { xmas:false, msgName:'', msgText:'Merry Christmas', msgFont:'Great Vibes', msgColor:'#ffe7bf', msgColor2:'#8fd0ff', msgGrad:false, msgGradDir:'h', msgSize:9, msgX:50, msgY:22, tWrite:3, tHold:2, blow:false, blowDir:'left', tLit:1.5, tBlow:0.8, tSmoke:2.5, blowLoop:true });
   let lang = 'ko';
   const tr = ko => (lang === 'en' && I18N[ko]) ? I18N[ko] : ko;
   const sec = n => n.toFixed(1) + (lang === 'en' ? 's' : '초');
@@ -593,6 +621,30 @@
     return vnoise(x, y, P) * 0.65 + vnoise(x * 2 + 5.2, y * 2 + 1.7, P * 2) * 0.35;
   }
 
+  /* 사용자 지정 그라데이션 불꽃 */
+  function customAt(t){
+    const a = hexToRgb(state.fc1), b = hexToRgb(state.fc2), c = hexToRgb(state.fc3);
+    const lerp = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
+    return t <= 0.5 ? lerp(a, b, clamp01(t * 2)) : lerp(b, c, clamp01((t - 0.5) * 2));
+  }
+  function updateCustomTheme(){
+    const hex = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+    const mixW = (rgb, u) => rgb.map(v => v + (255 - v) * u);
+    const rd = rgb => rgb.map(v => Math.round(v)).join(',');
+    const b = hexToRgb(state.fc2), c = hexToRgb(state.fc3);
+    THEMES.custom = {
+      ramp:[0, 1, 2, 3, 4, 5].map(i => hex(customAt(i / 5))),
+      glow:rd(b), hot:rd(mixW(c, 0.4)), lamp:rd(mixW(b, 0.2))
+    };
+  }
+  // 아래→위 방향: 한 줄의 기본색에서 가장자리는 어둡게, 중심은 밝게 6단계
+  function shadeRamp(base){
+    return [0, 1, 2, 3, 4, 5].map(lv => {
+      const t = lv / 5, k = 0.55 + 0.45 * Math.min(1, t / 0.5), lt = Math.max(0, t - 0.55) / 0.45 * 0.5;
+      return base.map(v => Math.min(255, v * k + 255 * lt));
+    });
+  }
+
   /* 프레임별 불꽃 텍스처 (가로 -0.6~0.6, 세로 -0.04~1.04, 불 높이=1 기준) */
   const RT = [0.16, 0.30, 0.46, 0.62, 0.78];
   let tex = [], texMeta = [], buildTimer = 0;
@@ -605,6 +657,7 @@
     const u = 1.08 / Th, Tw = Math.round(1.2 / u);
     const PN = 4;
     const pen = state.style === 'pencil';
+    const vert = state.pal === 'custom' && state.fdir === 'vertical';
     tex = []; texMeta = [];
 
     for (let f = 0; f < N; f++){
@@ -648,6 +701,7 @@
         const wl = Math.max(0.4 * u, w * (1 + asym) * (1 + 1.5 * irr * nl));
         const wr = Math.max(0.4 * u, w * (1 - asym) * (1 + 1.5 * irr * nr));
         const vv = y / Hf;
+        const RR = vert ? shadeRamp(customAt(vv)) : C;
         const fv = 1 - 0.5 * sm(0.45, 1.0, vv);
         const gv = Math.exp(-Math.pow((vv - 0.22) / 0.30, 2));
         const ny = y * 7 - PN * f / N;
@@ -690,20 +744,20 @@
               if (t < 1 && t + (st - 0.5) * 1.0 + (gr - 0.5) * 0.6 < 0.5) i--;
             }
             const k = (0.82 + 0.36 * st) * (e < 0.07 ? 0.78 : 1);
-            r = Math.min(255, (C[i][0] * 0.92 + 20) * k);
-            gg = Math.min(255, (C[i][1] * 0.92 + 20) * k);
-            b = Math.min(255, (C[i][2] * 0.92 + 20) * k);
+            r = Math.min(255, (RR[i][0] * 0.92 + 20) * k);
+            gg = Math.min(255, (RR[i][1] * 0.92 + 20) * k);
+            b = Math.min(255, (RR[i][2] * 0.92 + 20) * k);
             alpha *= Math.min(1, 0.45 + 1.0 * (0.55 * st + 0.45 * gr));
           } else {
             let i = 0;
             while (i < 5 && h >= RT[i]) i++;
-            r = C[i][0]; gg = C[i][1]; b = C[i][2];
+            r = RR[i][0]; gg = RR[i][1]; b = RR[i][2];
             if (i > 0){
               const t = (h - RT[i - 1]) / 0.03;
               if (t < 1){
-                r = C[i - 1][0] + (r - C[i - 1][0]) * t;
-                gg = C[i - 1][1] + (gg - C[i - 1][1]) * t;
-                b = C[i - 1][2] + (b - C[i - 1][2]) * t;
+                r = RR[i - 1][0] + (r - RR[i - 1][0]) * t;
+                gg = RR[i - 1][1] + (gg - RR[i - 1][1]) * t;
+                b = RR[i - 1][2] + (b - RR[i - 1][2]) * t;
               }
             }
           }
@@ -737,6 +791,10 @@
     'DotGothic16':{ kind:'pixel', fb:'"Courier New",monospace' }
   };
   /* 글씨 색에서 어울리는 발광색 계산: 같은 색상을 더 선명하게, 무채색은 은은한 흰빛 */
+  function mixHex(a, b){
+    const p = hexToRgb(a), q = hexToRgb(b);
+    return '#' + p.map((v, i) => Math.round((v + q[i]) / 2).toString(16).padStart(2, '0')).join('');
+  }
   function textGlow(hex){
     const [r8, g8, b8] = hexToRgb(hex), r = r8 / 255, g = g8 / 255, b = b8 / 255;
     const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
@@ -797,7 +855,7 @@
     if (p < 0) return;
     const lines = msgLines();
     if (!lines.length) return;
-    const gl = textGlow(state.msgColor);
+    const gl = textGlow(state.msgGrad ? mixHex(state.msgColor, state.msgColor2) : state.msgColor);
     const sum = lines.reduce((a, l) => a + l.w, 0);
     let acc = 0;
     c.save();
@@ -817,7 +875,17 @@
       mctx.textAlign = 'left';
       mctx.shadowColor = 'rgba(' + gl + ',0.85)';
       mctx.shadowBlur = l.size * 0.14;
-      mctx.fillStyle = state.msgColor;
+      if (state.msgGrad){
+        const x0 = pad, x1 = pad + l.w, y0 = by - l.size * 0.8, y1 = by + l.size * 0.25;
+        const g = state.msgGradDir === 'v' ? mctx.createLinearGradient(0, y0, 0, y1)
+                : state.msgGradDir === 'd' ? mctx.createLinearGradient(x0, y0, x1, y1)
+                : mctx.createLinearGradient(x0, 0, x1, 0);
+        g.addColorStop(0, state.msgColor);
+        g.addColorStop(1, state.msgColor2);
+        mctx.fillStyle = g;
+      } else {
+        mctx.fillStyle = state.msgColor;
+      }
       mctx.fillText(l.text, pad, by);
       mctx.fillText(l.text, pad, by);
       mctx.shadowBlur = 0;
@@ -1376,7 +1444,26 @@
   $('frames').addEventListener('change', e => {
     state.nFrames = +e.target.value; frameIdx = 0; buildTextures(); refresh();
   });
-  $('pal').addEventListener('change', e => { state.pal = e.target.value; buildTextures(); refresh(); });
+  $('pal').addEventListener('change', e => {
+    state.pal = e.target.value;
+    $('customFlame').hidden = state.pal !== 'custom';
+    updateCustomTheme();
+    buildTextures(); refresh();
+  });
+  ['fc1', 'fc2', 'fc3'].forEach(id => $(id).addEventListener('input', e => {
+    state[id] = e.target.value;
+    updateCustomTheme();
+    scheduleBuild(); refresh();
+  }));
+  $('fdir').addEventListener('change', e => { state.fdir = e.target.value; buildTextures(); refresh(); });
+  $('msgGrad').addEventListener('change', e => {
+    state.msgGrad = e.target.checked;
+    $('msgColor2').hidden = !state.msgGrad;
+    $('msgGradDirRow').hidden = !state.msgGrad;
+    showMessage();
+  });
+  $('msgColor2').addEventListener('input', e => { state.msgColor2 = e.target.value; showMessage(); });
+  $('msgGradDir').addEventListener('change', e => { state.msgGradDir = e.target.value; showMessage(); });
   $('guide').addEventListener('change', e => { state.guide = e.target.checked; render(); });
   $('style').addEventListener('change', e => { state.style = e.target.value; buildTextures(); render(); });
   $('embers').addEventListener('change', e => { state.embers = e.target.checked; render(); });
@@ -1979,6 +2066,10 @@
     '설정':'Settings', '세로 픽셀':'Height in pixels', '초 이미지 선택':'Choose candle image', '불 Y 위치':'Flame Y position',
     '예: Anna & Tom':'e.g. Anna & Tom', '저장된 GIF 미리보기':'Saved GIF preview',
     '촛불 – 초에 불 붙이기':'Candle – Light a candle',
+    '사용자 지정 (그라데이션)':'Custom (gradient)', '그라데이션 색':'Gradient colors', '그라데이션 방향':'Gradient direction',
+    '바깥 → 중심':'Outer → center', '아래 → 위':'Bottom → top', '색 1':'Color 1', '색 2':'Color 2', '색 3':'Color 3',
+    '바깥 → 중심: 첫 번째 색이 가장자리, 세 번째 색이 불꽃 중심입니다. 아래 → 위: 첫 번째 색이 아래, 세 번째 색이 위쪽입니다.':'Outer → center: the first color is the edge and the third is the flame core. Bottom → top: the first color is at the bottom and the third at the top.',
+    '글씨 그라데이션':'Text gradient', '가로':'Horizontal', '세로':'Vertical', '대각선':'Diagonal',
     '배경 없음 (투명 GIF로 저장)':'No background (save as transparent GIF)',
     '배경이 투명한 GIF로 저장됩니다. GIF는 반투명을 표현하지 못해 빛 번짐·보케·연기는 점점이 찍힌 질감으로 저장돼요.':"The GIF will be saved with a transparent background. GIF can't do partial transparency, so glows, bokeh, and smoke are saved with a dotted texture.",
     '이미지 파일만 사용할 수 있어요.':'Only image files can be used.',
@@ -2042,6 +2133,7 @@
   state.fy = Math.round(state.h * 0.484);
   $('fx').value = state.fx; $('fy').value = state.fy;
   loadMsgFont();
+  updateCustomTheme();
   buildTextures();
   drawRaw();
   refresh();
